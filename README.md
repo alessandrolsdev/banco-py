@@ -68,24 +68,32 @@ git clone https://github.com/alessandrolsdev/banco-py.git
 cd banco-py
 ```
 
-2. Suba os containers (modo desenvolvimento):
+2. Crie o `.env` a partir do exemplo e preencha `SECRET_KEY`:
+
+```bash
+cp .env.example .env
+```
+
+3. Suba os containers (modo desenvolvimento):
 
 ```bash
 docker-compose up --build
 ```
 
-3. Acesse a aplicação:
+4. Acesse a aplicação:
 
 * Frontend (App): `http://localhost:4200`
 * Backend (GraphiQL / Playground): `http://localhost:8000/graphql`
 
 ### 🧪 Dados de Teste (Seed)
 
-Para popular o banco com dados fictícios (ex.: Elon Musk, Jeff Bezos, usuários de teste):
+O banco começa vazio. Para criar os usuários fictícios, abra `http://localhost:8000/graphql` e rode:
 
-* Acesse o Dashboard.
-* No menu lateral, clique em **Seed DB**.
-* Confirme a operação.
+```graphql
+mutation { popularBanco }
+```
+
+Essa chamada só funciona sem login enquanto não existe nenhum usuário. Depois entre com um dos CPFs de teste (ex.: `11111111111`, senha `1234`). Também dá para se cadastrar pela tela de login. Cada usuário vê e movimenta apenas as próprias contas.
 
 ---
 
@@ -115,7 +123,7 @@ O projeto segue uma arquitetura separada (Monorepo):
 
 * Use `docker-compose.override.yml` para ajustes locais (por exemplo, volumes com código fonte montado).
 * Para desenvolvimento frontend, ative o live-reload do Angular dentro do container ou rode `ng serve` localmente apontando para a API via `proxy.conf.json`.
-* A chave que assina os tokens está fixa em `backend/auth.py`. Mova-a para uma variável de ambiente antes de qualquer publicação.
+* Sem `SECRET_KEY`, a API gera uma chave aleatória a cada início e os logins anteriores deixam de valer.
 
 ---
 

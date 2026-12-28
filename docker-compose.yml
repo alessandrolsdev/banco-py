@@ -8,10 +8,11 @@ services:
     ports:
       - "8000:8000"
     volumes:
-      # Mapeia o arquivo do banco para fora do container (Persistência)
-      - ./backend/banco_new.db:/app/banco_new.db
-      # Permite editar código e atualizar sem rebuildar (Hot Reload)
+      # Permite editar código sem rebuildar e guarda o banco_new.db fora do container
       - ./backend:/app
+    environment:
+      SECRET_KEY: ${SECRET_KEY:-}
+      CORS_ORIGINS: ${CORS_ORIGINS:-http://localhost:4200}
     networks:
       - banco-network
 

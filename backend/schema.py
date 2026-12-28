@@ -1,4 +1,5 @@
 import strawberry
+from strawberry.permission import BasePermission
 from typing import List, Optional
 from sqlalchemy import func
 from datetime import datetime
@@ -6,7 +7,7 @@ import random # Para gerar dados aleatorios
 
 from models import Usuario, Conta, Transacao
 from database import SessionLocal, engine, Base
-from auth import get_password_hash, verify_password, create_access_token
+from auth import get_password_hash, verify_password, create_access_token, decode_access_token
 
 Base.metadata.create_all(bind=engine)
 
@@ -42,17 +43,55 @@ class UsuarioType:
 def get_session():
     return SessionLocal()
 
+def usuario_logado(info, db) -> Optional[Usuario]:
+    """Retorna o dono do token enviado no cabeçalho Authorization, ou None."""
+    cabecalho = info.context["request"].headers.get("Authorization", "")
+    esquema, _, token = cabecalho.partition(" ")
+    dados = decode_access_token(token) if esquema.lower() == "bearer" else None
+    if not dados:
+        return None
+    return db.query(Usuario).filter(Usuario.cpf == dados.get("sub")).first()
+
+def conta_do_usuario(info, db, numero: int) -> Optional[Conta]:
+    """Busca a conta somente entre as que pertencem ao usuário logado."""
+    usuario = usuario_logado(info, db)
+    if not usuario:
+        return None
+    return db.query(Conta).filter(Conta.numero == numero, Conta.usuario_id == usuario.id).first()
+
+class EstaAutenticado(BasePermission):
+    message = "Faça login para continuar."
+
+    def has_permission(self, source, info, **kwargs) -> bool:
+        db = get_session()
+        try:
+            return usuario_logado(info, db) is not None
+        finally:
+            db.close()
+
+class AutenticadoOuBancoVazio(EstaAutenticado):
+    """Libera o seed sem login apenas quando ainda não existe nenhum usuário."""
+
+    def has_permission(self, source, info, **kwargs) -> bool:
+        db = get_session()
+        try:
+            if db.query(Usuario).first() is None:
+                return True
+        finally:
+            db.close()
+        return super().has_permission(source, info, **kwargs)
+
 @strawberry.type
 class Query:
-    @strawberry.field
-    def usuarios(self) -> List[UsuarioType]:
+    @strawberry.field(permission_classes=[EstaAutenticado])
+    def usuarios(self, info: strawberry.Info) -> List[UsuarioType]:
         db = get_session()
-        return db.query(Usuario).all()
+        return [usuario_logado(info, db)] # Cada cliente enxerga só os próprios dados
 
-    @strawberry.field
-    def conta_por_numero(self, numero: int) -> Optional[ContaType]:
+    @strawberry.field(permission_classes=[EstaAutenticado])
+    def conta_por_numero(self, info: strawberry.Info, numero: int) -> Optional[ContaType]:
         db = get_session()
-        return db.query(Conta).filter(Conta.numero == numero).first()
+        return conta_do_usuario(info, db, numero)
 
 @strawberry.type
 class Mutation:
@@ -79,11 +118,15 @@ class Mutation:
         return novo_usuario
 
     @strawberry.mutation
-    def criar_conta(self, cpf_usuario: str) -> Optional[ContaType]:
+    def criar_conta(self, info: strawberry.Info, cpf_usuario: str) -> Optional[ContaType]:
         db = get_session()
         usuario = db.query(Usuario).filter(Usuario.cpf == cpf_usuario).first()
         if not usuario:
             raise Exception("Usuario nao encontrado!")
+        # O cadastro cria a primeira conta antes do login; as seguintes, só o próprio dono
+        logado = usuario_logado(info, db)
+        if usuario.contas and (not logado or logado.id != usuario.id):
+            raise Exception("Faça login para abrir outra conta.")
         num_contas = db.query(Conta).count()
         nova_conta = Conta(numero=num_contas + 1, usuario_id=usuario.id, limite=500.0)
         db.add(nova_conta)
@@ -92,10 +135,10 @@ class Mutation:
         return nova_conta
 
     # --- NOVO: ALTERAR LIMITE ---
-    @strawberry.mutation
-    def atualizar_limite(self, numero_conta: int, novo_limite: float) -> ContaType:
+    @strawberry.mutation(permission_classes=[EstaAutenticado])
+    def atualizar_limite(self, info: strawberry.Info, numero_conta: int, novo_limite: float) -> ContaType:
         db = get_session()
-        conta = db.query(Conta).filter(Conta.numero == numero_conta).first()
+        conta = conta_do_usuario(info, db, numero_conta)
         if not conta:
             raise Exception("Conta não encontrada")
         if novo_limite < 0:
@@ -107,7 +150,7 @@ class Mutation:
         return conta
 
     # --- NOVO: POPULAR BANCO (SEED) ---
-    @strawberry.mutation
+    @strawberry.mutation(permission_classes=[AutenticadoOuBancoVazio])
     def popular_banco(self) -> str:
         db = get_session()
         
@@ -160,10 +203,10 @@ class Mutation:
             
         return f"{count_adicionados} usuários de teste adicionados com sucesso!"
 
-    @strawberry.mutation
-    def realizar_operacao(self, numero_conta: int, tipo: str, valor: float) -> ContaType:
+    @strawberry.mutation(permission_classes=[EstaAutenticado])
+    def realizar_operacao(self, info: strawberry.Info, numero_conta: int, tipo: str, valor: float) -> ContaType:
         db = get_session()
-        conta = db.query(Conta).filter(Conta.numero == numero_conta).first()
+        conta = conta_do_usuario(info, db, numero_conta)
         if not conta:
             raise Exception("Conta não encontrada")
         if valor <= 0:
@@ -187,14 +230,16 @@ class Mutation:
         db.refresh(conta)
         return conta
 
-    @strawberry.mutation
-    def transferir(self, conta_origem: int, conta_destino: int, valor: float) -> str:
+    @strawberry.mutation(permission_classes=[EstaAutenticado])
+    def transferir(self, info: strawberry.Info, conta_origem: int, conta_destino: int, valor: float) -> str:
         db = get_session()
-        origem = db.query(Conta).filter(Conta.numero == conta_origem).first()
+        origem = conta_do_usuario(info, db, conta_origem)
         destino = db.query(Conta).filter(Conta.numero == conta_destino).first()
 
         if not origem or not destino:
             raise Exception("Conta não encontrada")
+        if valor <= 0:
+            raise Exception("O valor deve ser positivo")
         if origem.saldo < valor:
             raise Exception("Saldo insuficiente")
         
