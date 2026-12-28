@@ -3,16 +3,11 @@
 ![Status](https://img.shields.io/badge/Status-Concluído-success) ![Docker](https://img.shields.io/badge/Docker-Enabled-blue) ![GraphQL](https://img.shields.io/badge/API-GraphQL-pink)
 
 
-![Code Style](https://img.shields.io/badge/Code%20Style-Black-000000)
-![Tests](https://img.shields.io/badge/Tests-Passing-brightgreen)
 ![FastAPI](https://img.shields.io/badge/FastAPI-009688?logo=fastapi\&logoColor=white)
 ![Angular](https://img.shields.io/badge/Angular-DD0031?logo=angular\&logoColor=white)
 ![Docker Compose](https://img.shields.io/badge/Docker%20Compose-Ready-2496ED?logo=docker\&logoColor=white)
-![CI/CD](https://img.shields.io/badge/CI%2FCD-GitHub%20Actions-2088FF?logo=githubactions\&logoColor=white)
-![Version](https://img.shields.io/badge/Version-1.0.0-blue)
-![License](https://img.shields.io/badge/License-MIT-green)
 
-Um sistema bancário moderno e completo, evoluído de um script CLI para uma arquitetura distribuída baseada em microsserviços, containerização e design system profissional.
+Um sistema bancário moderno e completo, evoluído de um script CLI para uma aplicação com API GraphQL em Python, interface em Angular e ambiente em Docker. É um projeto de estudo, não um banco real.
 
 ---
 
@@ -35,7 +30,7 @@ Um sistema bancário moderno e completo, evoluído de um script CLI para uma arq
 
 ### Frontend (Interface & UX)
 
-* **Angular 18+** (Standalone Components & Signals)
+* **Angular 21** (Standalone Components & Signals)
 * **Angular Material 3** (Design System customizado)
 * **Apollo Client** (Consumo de GraphQL com Cache)
 * **Ng2-Charts** (Visualização de dados financeiros)
@@ -69,8 +64,8 @@ Um sistema bancário moderno e completo, evoluído de um script CLI para uma arq
 1. Clone o repositório:
 
 ```bash
-git clone https://github.com/alessandrolsdev/banco-new.git
-cd banco-new
+git clone https://github.com/alessandrolsdev/banco-py.git
+cd banco-py
 ```
 
 2. Suba os containers (modo desenvolvimento):
@@ -91,13 +86,6 @@ Para popular o banco com dados fictícios (ex.: Elon Musk, Jeff Bezos, usuários
 * Acesse o Dashboard.
 * No menu lateral, clique em **Seed DB**.
 * Confirme a operação.
-
-> Observação: se preferir rodar o seed via container, adicione um comando/entrypoint no `docker-compose` para executar o script de seed automaticamente ou rode uma task dentro do container backend:
-
-```bash
-# exemplo (ajuste conforme seu projeto)
-docker-compose exec backend python scripts/seed_db.py
-```
 
 ---
 
@@ -127,7 +115,7 @@ O projeto segue uma arquitetura separada (Monorepo):
 
 * Use `docker-compose.override.yml` para ajustes locais (por exemplo, volumes com código fonte montado).
 * Para desenvolvimento frontend, ative o live-reload do Angular dentro do container ou rode `ng serve` localmente apontando para a API via `proxy.conf.json`.
-* Garanta que variáveis sensíveis (JWT_SECRET, DATABASE_URL) fiquem em `.env` e não sejam comitadas.
+* A chave que assina os tokens está fixa em `backend/auth.py`. Mova-a para uma variável de ambiente antes de qualquer publicação.
 
 ---
 
